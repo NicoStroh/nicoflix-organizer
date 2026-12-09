@@ -1,2 +1,0 @@
-1. move nzb to actual bin
-2. move episodes

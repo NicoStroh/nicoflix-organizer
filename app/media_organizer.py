@@ -85,6 +85,29 @@ def get_sabnzbd_state_of_directory(directory: Path) -> str:
 
         return False
 
+# --------------------------------------------------
+# ZIELBESTIMMUNG
+# --------------------------------------------------
+
+def determine_season_path(name: str, match: re.Match[str]) -> str:
+    
+    series_name = name[:match.start()].strip(
+                "._- "
+            ).replace(".", " ")
+    
+    if not series_name:
+        logger.warning(
+            f"Serienname konnte nicht ermittelt werden: {name}"
+        )
+        return None
+    
+    season_number = match.group(1)
+    season = f"Season {season_number}"
+    
+    series_path = SERIES_DIR / series_name
+    season_path = series_path / season
+    return season_path
+
 
 # --------------------------------------------------
 # ZIELBESTIMMUNG
@@ -94,48 +117,44 @@ def determine_destination(directory: Path):
 
     name = directory.name
 
-    match = re.search(
+    season_match = re.search(
         r'(?:^|[._\s-])S(0[1-9]|[1-9]\d)(?=$|[._\s-])',
         name,
         re.IGNORECASE
     )
 
+    episode_match = re.search(
+        r'(?:^|[._\s-])S(0[1-9]|[1-9]\d)E(0[1-9]|[1-9]\d)(?=$|[._\s-])',
+        name,
+        re.IGNORECASE
+    )
+
     # FILM
-    if not match:
+    if not season_match and not episode_match:
 
         destination_path = MOVIES_DIR / name
-
+        
         logger.info(
             f"Film erkannt. Ziel: {destination_path}"
         )
-
+        
         return destination_path
 
-    # SERIE
-    series_name = name[:match.start()].strip(
-        "._- "
-    ).replace(".", " ")
+    # EPISODE
+    if episode_match:
 
-    if not series_name:
-        logger.warning(
-            f"Serienname konnte nicht ermittelt werden: {name}"
+        season_path = determine_season_path(name, episode_match)
+
+        logger.info(
+            f"Episode erkannt: {name}"
         )
-        return None
+        
+        return season_path / name
 
-    season_number = match.group(1)
-    season = f"Season {season_number}"
+    # SERIE
+    if season_match:
 
-    destination_path = (
-        SERIES_DIR /
-        series_name /
-        season
-    )
-
-    logger.info(f"Serie erkannt: {series_name}")
-    logger.info(f"Staffel erkannt: {season}")
-    logger.info(f"Ziel: {destination_path}")
-
-    return destination_path
+        return determine_season_path(name, season_match)
 
 
 # --------------------------------------------------
@@ -275,7 +294,11 @@ def scan_downloads():
             )
 
             # Check state of found directory. Only move it, when sabnzbd completed the job
-            if get_sabnzbd_state_of_directory(directory) != "Completed":
+            sabnzbd_state = get_sabnzbd_state_of_directory(directory)
+            logger.info(
+                f"Verzeichnis Sabnzbd Status: {sabnzbd_state}"
+            )
+            if sabnzbd_state != "Completed":
                 continue
 
             # Erst jetzt verschieben
