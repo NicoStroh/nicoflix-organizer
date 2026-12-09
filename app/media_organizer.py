@@ -4,7 +4,7 @@ import shutil
 import logging
 import subprocess
 import re
-import platform
+import requests
 
 from pathlib import Path
 
@@ -33,8 +33,57 @@ OS = os.getenv(
     "OS", "Linux"
 )
 
+SABNZBD_URL = os.getenv(
+    "SABNZBD_URL", "http://localhost:8080"
+).rstrip("/")
+
+SABNZBD_API_KEY = os.getenv("SABNZBD_API_KEY")
+
+SABNZBD_TIMEOUT = 10
 
 logger = logging.getLogger("media-organizer")
+
+# --------------------------------------------------
+# STATUS DES VERZEICHNIS IN SABNZBD
+# --------------------------------------------------
+
+def get_sabnzbd_state_of_directory(directory: Path) -> str:
+
+    if not SABNZBD_API_KEY:
+        logger.error("SABnzbd API-Key fehlt.")
+        return False
+
+    try:
+
+        response = requests.get(
+            f"{SABNZBD_URL}/api",
+            params={
+                "mode": "history",
+                "apikey": SABNZBD_API_KEY,
+                "output": "json"
+            },
+            timeout=SABNZBD_TIMEOUT
+        )
+        response.raise_for_status()
+
+        result = response.json()
+        history = result.get("history", {})
+        slots = history.get("slots", [])
+
+        for slot in slots:
+            if slot.get("name") == directory.name:
+                return slot.Status
+
+        return "Not Found"
+
+    except Exception:
+
+        logger.exception(
+            "SABnzbd-Status konnte nicht abgefragt werden. "
+            "Verschieben wird vorsichtshalber übersprungen."
+        )
+
+        return False
 
 
 # --------------------------------------------------
@@ -210,12 +259,12 @@ def scan_downloads():
         for directory in DOWNLOAD_DIR.iterdir()
         if directory.is_dir()
     ]
-
+    
     for directory in directories:
 
         if "UNPACK" in directory.name.upper():
             logger.info(
-                "UNPACK-Verzeichnis gefunden. Überspringe es."
+                f"UNPACK-Verzeichnis gefunden. Überspringe: {directory}"
             )
             continue
 
@@ -225,6 +274,11 @@ def scan_downloads():
                 f"Verarbeite Verzeichnis: {directory}"
             )
 
+            # Check state of found directory. Only move it, when sabnzbd completed the job
+            if get_sabnzbd_state_of_directory(directory) != "Completed":
+                continue
+
+            # Erst jetzt verschieben
             if move_directory(directory):
                 moved_something = True
 
