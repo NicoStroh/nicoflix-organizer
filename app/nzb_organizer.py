@@ -4,6 +4,7 @@ import logging
 import requests
 
 from pathlib import Path
+from send2trash import send2trash
 
 
 # --------------------------------------------------
@@ -127,10 +128,10 @@ def delete_nzb(nzb: Path) -> bool:
 
     try:
 
-        nzb.unlink()
+        send2trash(str(nzb))
 
         logger.info(
-            f"NZB-Datei gelöscht: {nzb}"
+            f"NZB-Datei in den Papierkorb verschoben: {nzb}"
         )
 
         return True
@@ -138,7 +139,7 @@ def delete_nzb(nzb: Path) -> bool:
     except OSError:
 
         logger.exception(
-            f"Fehler beim Löschen von {nzb}"
+            f"Fehler beim Verschieben in den Papierkorb: {nzb}"
         )
 
         return False

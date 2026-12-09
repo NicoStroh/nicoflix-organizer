@@ -1,1 +1,2 @@
 requests
+send2trash
