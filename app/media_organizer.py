@@ -72,7 +72,7 @@ def get_sabnzbd_state_of_directory(directory: Path) -> str:
 
         for slot in slots:
             if slot.get("name") == directory.name:
-                return slot.Status
+                return slot.get("status")
 
         return "Not Found"
 
