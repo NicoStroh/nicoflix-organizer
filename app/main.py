@@ -11,7 +11,7 @@ import nzb_organizer
 # KONFIGURATION
 # --------------------------------------------------
 
-SCAN_INTERVAL = int(os.getenv("SCAN_INTERVAL", "100"))
+SCAN_INTERVAL = int(os.getenv("SCAN_INTERVAL", "10"))
 
 
 # --------------------------------------------------
